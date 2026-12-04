@@ -10,7 +10,7 @@ from app.routes.uploads import router as uploads_router
 app = FastAPI(
     title=settings.PROJECT_NAME,
     version=settings.VERSION,
-    description="High-Throughput Legal Decision-Support API featuring LightGBM Outcome Prediction, 36k Precedent Retrieval, and MMR LexRank Summarization."
+    description="Legal decision-support API with LightGBM outcome prediction, 36k precedent retrieval, LexRank summarization, and LLM filing suggestions."
 )
 
 app.add_middleware(

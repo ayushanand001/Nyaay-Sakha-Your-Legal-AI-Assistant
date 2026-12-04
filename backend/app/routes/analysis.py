@@ -4,12 +4,14 @@ from app.core.deps import get_current_user
 from app.db.library import load_precedents
 from app.schemas.analysis import (
     AnalyzeResponse,
+    FilingSuggestionsResponse,
     PredictionResponse,
     SimilarCasesResponse,
     SummaryResponse,
 )
 from app.services.case_uploads import store_uploaded_case
 from app.services.documents import DISCLAIMER
+from app.services.filing_advisor import suggest_filing_improvements
 from app.services.legal_models import (
     lexrank_summarize,
     library_case_to_dict,
@@ -37,6 +39,20 @@ async def analyze_case(
             top_k=TOP_SIMILAR_CASES,
         ),
         prediction=predict_outcome(text),
+        filing_suggestions=suggest_filing_improvements(text),
+    )
+
+
+@router.post("/filing-suggestions", response_model=FilingSuggestionsResponse)
+async def filing_suggestions(
+    file: UploadFile = File(...),
+    user=Depends(get_current_user),
+):
+    text, upload = await store_uploaded_case(file, user["user_id"])
+
+    return FilingSuggestionsResponse(
+        **_document_fields(upload),
+        filing_suggestions=suggest_filing_improvements(text),
     )
 
 

@@ -1,5 +1,6 @@
 from fastapi import HTTPException
 
+from app.db.database import as_datetime
 from app.db.uploads import delete_upload, get_upload, insert_upload, list_uploads
 from app.services.documents import excerpt, read_case_upload
 from app.services.storage import delete_stored_file, resolve_stored_file, save_case_file
@@ -85,7 +86,7 @@ def to_upload_record(row, excerpt_only=False):
         "size_bytes": row[3],
         "characters": characters,
         "excerpt": excerpt(text),
-        "created_at": row[5].isoformat(),
+        "created_at": as_datetime(row[5]).isoformat(),
     }
 
 

@@ -15,7 +15,7 @@ CONTENT_TYPES = {
 }
 DISCLAIMER = (
     "Nyaay Sakha is a supportive tool for legal professionals. "
-    "Summaries, similar cases, and outcome indications are not legal advice "
+    "Summaries, similar cases, outcome indications, and filing suggestions are not legal advice "
     "and do not replace the judgment of lawyers or judges."
 )
 

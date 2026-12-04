@@ -2,32 +2,33 @@ from fastapi import APIRouter, HTTPException
 from app.schemas.auth import RegisterRequest, VerifyRegistrationRequest ,ResendOTPRequest, LoginRequest
 from app.db.database import get_connection
 from app.core.security import create_token, hash_password, verify_password
-from app.core.mail import conf
+from app.core.mail import conf, mail_is_configured
+from app.db.database import as_datetime
 from fastapi_mail import FastMail, MessageSchema, MessageType
 from datetime import datetime, timedelta, timezone
+import psycopg
 import random
+import sqlite3
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
 @router.post("/register")
 async def register(data: RegisterRequest):
+    email = data.email.strip().lower()
+    phone = data.phone.strip()
+
+    if not phone:
+        raise HTTPException(
+            status_code=400,
+            detail="Phone number is required"
+        )
 
     conn = get_connection()
 
     try:
         with conn.cursor() as cur:
-
-            cur.execute(
-                "SELECT id FROM users WHERE email = %s",
-                (data.email.lower(),)
-            )
-
-            if cur.fetchone():
-                raise HTTPException(
-                    status_code=400,
-                    detail="Email already registered"
-                )
+            _ensure_unique_user(cur, email, phone)
 
             otp = str(random.randint(100000, 999999))
 
@@ -45,10 +46,10 @@ async def register(data: RegisterRequest):
                 RETURNING id
                 """,
                 (
-                    data.name,
-                    data.email.lower(),
+                    data.name.strip(),
+                    email,
                     password_hash,
-                    data.phone,
+                    phone,
                     otp_hash,
                     expires_at
                 )
@@ -60,7 +61,7 @@ async def register(data: RegisterRequest):
 
         message = MessageSchema(
             subject="Nyaay Sakha - Email Verification",
-            recipients=[data.email.lower()],
+            recipients=[email],
             body=f"""
             <html>
                 <body>
@@ -79,18 +80,16 @@ async def register(data: RegisterRequest):
             subtype=MessageType.html
         )
 
-        try:
-            await FastMail(conf).send_message(message)
-        except Exception as exc:
-            raise HTTPException(
-                status_code=502,
-                detail="The verification email could not be sent. Please try again in a moment."
-            ) from exc
+        dev_otp = await _send_otp(message, otp)
 
-        return {
+        payload = {
             "message": "Registration created. OTP verification required.",
-            "registration_id": str(registration_id)
+            "registration_id": str(registration_id),
         }
+        if dev_otp:
+            payload["dev_otp"] = dev_otp
+            payload["message"] = "Registration created. Email is not configured, so the code is shown on the next screen."
+        return payload
 
     finally:
         conn.close()
@@ -131,7 +130,7 @@ def verify_registration(data: VerifyRegistrationRequest):
                 expires_at
             ) = registration
 
-            if datetime.now(timezone.utc) > expires_at:
+            if datetime.now(timezone.utc) > as_datetime(expires_at):
                 raise HTTPException(
                     status_code=400,
                     detail="OTP expired"
@@ -143,20 +142,26 @@ def verify_registration(data: VerifyRegistrationRequest):
                     detail="Invalid OTP"
                 )
 
-            cur.execute(
-                """
-                INSERT INTO users
-                (name, email, password_hash, phone, email_verified)
-                VALUES (%s, %s, %s, %s, %s)
-                """,
-                (
-                    name,
-                    email,
-                    password_hash,
-                    phone,
-                    True
+            _ensure_unique_user(cur, email, phone)
+
+            try:
+                cur.execute(
+                    """
+                    INSERT INTO users
+                    (name, email, password_hash, phone, email_verified)
+                    VALUES (%s, %s, %s, %s, %s)
+                    """,
+                    (
+                        name,
+                        email,
+                        password_hash,
+                        phone,
+                        True
+                    )
                 )
-            )
+            except (psycopg.errors.UniqueViolation, sqlite3.IntegrityError) as exc:
+                conn.rollback()
+                _raise_unique_user_error(exc)
 
             cur.execute(
                 """
@@ -245,17 +250,13 @@ async def resend_otp(data: ResendOTPRequest):
             subtype=MessageType.html
         )
 
-        try:
-            await FastMail(conf).send_message(message)
-        except Exception as exc:
-            raise HTTPException(
-                status_code=502,
-                detail="The verification email could not be sent. Please try again in a moment."
-            ) from exc
+        dev_otp = await _send_otp(message, otp)
 
-        return {
-            "message": "New OTP sent successfully"
-        }
+        payload = {"message": "New OTP sent successfully"}
+        if dev_otp:
+            payload["dev_otp"] = dev_otp
+            payload["message"] = "Email is not configured. Use the code shown on this page."
+        return payload
 
     finally:
         conn.close()
@@ -296,3 +297,59 @@ def login(data: LoginRequest):
         }
     finally:
         conn.close()
+
+
+def _ensure_unique_user(cur, email, phone):
+    """Ensure neither email nor phone is already registered in users."""
+    if phone:
+        cur.execute(
+            "SELECT email, phone FROM users WHERE email = %s OR phone = %s",
+            (email, phone),
+        )
+    else:
+        cur.execute(
+            "SELECT email, phone FROM users WHERE email = %s",
+            (email,),
+        )
+
+    existing = cur.fetchone()
+    if not existing:
+        return
+
+    existing_email, _ = existing
+    if (existing_email or "").lower() == email.lower():
+        raise HTTPException(
+            status_code=400,
+            detail="Email already registered",
+        )
+    raise HTTPException(
+        status_code=400,
+        detail="Phone number already registered",
+    )
+
+
+def _raise_unique_user_error(exc):
+    message = str(exc).lower()
+    if "phone" in message:
+        raise HTTPException(
+            status_code=400,
+            detail="Phone number already registered",
+        )
+    raise HTTPException(
+        status_code=400,
+        detail="Email already registered",
+    )
+
+
+async def _send_otp(message, otp):
+    if not mail_is_configured():
+        return otp
+
+    try:
+        await FastMail(conf).send_message(message)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="The verification email could not be sent. Please try again in a moment."
+        ) from exc
+    return None

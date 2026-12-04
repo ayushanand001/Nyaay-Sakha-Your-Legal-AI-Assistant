@@ -44,6 +44,7 @@ export default function Register() {
         state: {
           registrationId: data.registration_id,
           email: form.email.trim(),
+          devOtp: data.dev_otp || '',
         },
       })
     } catch (err) {

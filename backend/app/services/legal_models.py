@@ -15,6 +15,7 @@ from fastapi import HTTPException
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
+from app.db.database import as_datetime
 from app.schemas.analysis import (
     PredictionResult,
     SimilarCasesResult,
@@ -272,5 +273,5 @@ def library_case_to_dict(row):
         "outcome": outcome,
         "content": content,
         "created_by": created_by,
-        "created_at": created_at.isoformat(),
+        "created_at": as_datetime(created_at).isoformat(),
     }

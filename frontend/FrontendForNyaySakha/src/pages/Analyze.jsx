@@ -5,16 +5,18 @@ import { Banner, Outcome } from '../components/ui'
 import { formatBytes } from '../format'
 
 const modes = [
-  { id: 'analyze', label: 'Full review', hint: 'All three results together', action: 'Run full review', path: '/analysis/analyze' },
+  { id: 'analyze', label: 'Full review', hint: 'Summary, precedents, outcome, and filing advice', action: 'Run full review', path: '/analysis/analyze' },
   { id: 'summarize', label: 'Summary', hint: 'A short extract of the case', action: 'Write the summary', path: '/analysis/summarize' },
   { id: 'similar', label: 'Precedents', hint: 'Closest matches from 36,000 judgments', action: 'Find precedents', path: '/analysis/similar-cases' },
   { id: 'predict', label: 'Outcome', hint: 'Accepted or Rejected indication', action: 'Estimate the outcome', path: '/analysis/predict' },
+  { id: 'filing', label: 'Filing advice', hint: 'How the pleading could be stronger', action: 'Suggest filing improvements', path: '/analysis/filing-suggestions' },
 ]
 
 const resultTabs = [
   { id: 'summary', label: 'Summary' },
   { id: 'precedents', label: 'Precedents' },
   { id: 'outcome', label: 'Outcome' },
+  { id: 'filing', label: 'Filing' },
 ]
 
 const loadingStages = [
@@ -22,6 +24,7 @@ const loadingStages = [
   'Writing the summary',
   'Matching precedents',
   'Estimating the outcome',
+  'Drafting filing suggestions',
 ]
 
 const tabForMode = {
@@ -29,6 +32,7 @@ const tabForMode = {
   summarize: 'summary',
   similar: 'precedents',
   predict: 'outcome',
+  filing: 'filing',
 }
 
 export default function Analyze() {
@@ -224,7 +228,7 @@ export default function Analyze() {
               <ol className="review-steps">
                 <li>
                   <strong>Choose</strong>
-                  <span>A full review, or only the summary, precedents, or outcome.</span>
+                  <span>A full review, or only the summary, precedents, outcome, or filing advice.</span>
                 </li>
                 <li>
                   <strong>Upload</strong>
@@ -232,7 +236,7 @@ export default function Analyze() {
                 </li>
                 <li>
                   <strong>Read</strong>
-                  <span>Summary, precedents, and outcome open as separate tabs.</span>
+                  <span>Summary, precedents, outcome, and filing suggestions open as separate tabs.</span>
                 </li>
               </ol>
             </div>
@@ -280,6 +284,7 @@ function ResultView({ mode, panel, onPanel, data, onOpenJudgment }) {
     summary: mode === 'analyze' || mode === 'summarize',
     precedents: mode === 'analyze' || mode === 'similar',
     outcome: mode === 'analyze' || mode === 'predict',
+    filing: mode === 'analyze' || mode === 'filing',
   }
 
   return (
@@ -326,6 +331,11 @@ function ResultView({ mode, panel, onPanel, data, onOpenJudgment }) {
             ? <PredictionBlock prediction={data.prediction} />
             : <MissingPanel label="the outcome" />
         ) : null}
+        {panel === 'filing' ? (
+          available.filing
+            ? <FilingBlock suggestions={data.filing_suggestions} />
+            : <MissingPanel label="filing suggestions" />
+        ) : null}
       </div>
 
       <p className="disclaimer">{data.disclaimer}</p>
@@ -337,7 +347,7 @@ function MissingPanel({ label }) {
   return (
     <article className="paper quiet">
       <h2>This review did not include {label}</h2>
-      <p>Run a full review to fill the summary, precedents, and outcome tabs from one upload.</p>
+      <p>Run a full review to fill the summary, precedents, outcome, and filing tabs from one upload.</p>
     </article>
   )
 }
@@ -625,6 +635,68 @@ function PredictionBlock({ prediction }) {
         <p className="quiet">
           The outcome indication will appear here once the model is connected.
         </p>
+      ) : null}
+    </article>
+  )
+}
+
+function FilingBlock({ suggestions }) {
+  const items = suggestions?.suggestions || []
+  const strengths = suggestions?.strengths || []
+  const missing = suggestions?.missing || []
+
+  return (
+    <article className="paper">
+      <p className="eyebrow">
+        Filing advisor{suggestions?.model ? ` · ${suggestions.model}` : ''}
+      </p>
+      <h2>How the filing could be stronger</h2>
+      {suggestions?.overview ? (
+        <p style={{ lineHeight: 1.7 }}>{suggestions.overview}</p>
+      ) : null}
+      {suggestions?.detail ? <p className="quiet">{suggestions.detail}</p> : null}
+
+      {strengths.length ? (
+        <div style={{ marginTop: '0.9rem' }}>
+          <p className="meta" style={{ fontWeight: 650 }}>Already in the document</p>
+          <ul className="sentence-list">
+            {strengths.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {missing.length ? (
+        <div style={{ marginTop: '0.9rem' }}>
+          <p className="meta" style={{ fontWeight: 650 }}>Still missing</p>
+          <ul className="sentence-list">
+            {missing.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {items.length ? (
+        <ol className="case-list" style={{ marginTop: '1rem' }}>
+          {items.map((item) => (
+            <li key={`${item.priority}-${item.title}`} style={{ alignItems: 'flex-start' }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <strong>{item.title}</strong>
+                <p style={{ margin: '0.35rem 0 0', lineHeight: 1.55 }}>{item.detail}</p>
+              </div>
+              <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                <span className={`pill ${item.priority === 'high' ? 'rejected' : item.priority === 'low' ? 'muted' : 'disposed'}`}>
+                  {item.priority}
+                </span>
+                {item.area ? <span className="pill muted">{item.area}</span> : null}
+              </div>
+            </li>
+          ))}
+        </ol>
+      ) : !suggestions?.detail && !suggestions?.overview ? (
+        <p className="quiet">Filing suggestions will appear here once the language model is connected.</p>
       ) : null}
     </article>
   )

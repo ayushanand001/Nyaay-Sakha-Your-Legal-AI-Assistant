@@ -12,6 +12,7 @@ env/
 ENV/
 env.bak/
 venv.bak/
+.tools/
 
 # --- Large Model Files & Serialized Weights (>10MB / Heavy binaries) ---
 *.joblib

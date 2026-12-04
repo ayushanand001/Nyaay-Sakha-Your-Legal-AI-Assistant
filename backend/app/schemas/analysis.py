@@ -36,6 +36,24 @@ class SimilarCasesResult(BaseModel):
     cases: list[SimilarCase] = []
 
 
+class FilingSuggestion(BaseModel):
+    title: str
+    detail: str
+    priority: Literal["high", "medium", "low"] = "medium"
+    area: str | None = None
+
+
+class FilingSuggestionsResult(BaseModel):
+    method: str = "llm"
+    implemented: bool = False
+    model: str | None = None
+    overview: str | None = None
+    strengths: list[str] = []
+    missing: list[str] = []
+    suggestions: list[FilingSuggestion] = []
+    detail: str | None = None
+
+
 class PredictionResult(BaseModel):
     method: str = "lightgbm"
     implemented: bool = False
@@ -64,6 +82,7 @@ class AnalyzeResponse(BaseModel):
     summary: SummaryResult
     similar_cases: SimilarCasesResult
     prediction: PredictionResult
+    filing_suggestions: FilingSuggestionsResult
     disclaimer: str
 
 
@@ -82,6 +101,15 @@ class SimilarCasesResponse(BaseModel):
     excerpt: str
     upload: UploadRecord
     similar_cases: SimilarCasesResult
+    disclaimer: str
+
+
+class FilingSuggestionsResponse(BaseModel):
+    filename: str
+    characters: int
+    excerpt: str
+    upload: UploadRecord
+    filing_suggestions: FilingSuggestionsResult
     disclaimer: str
 
 

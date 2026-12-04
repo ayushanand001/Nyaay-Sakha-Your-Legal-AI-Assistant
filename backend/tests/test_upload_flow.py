@@ -5,6 +5,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+import app.routes.analysis as analysis_routes
 import app.services.case_uploads as case_uploads
 import app.services.storage as storage
 from app.core.deps import get_current_user
@@ -29,6 +30,7 @@ def fake_insert(**kwargs):
 
 
 case_uploads.insert_upload = fake_insert
+analysis_routes.load_precedents = lambda user_id: []
 
 client = TestClient(app)
 
@@ -38,6 +40,12 @@ try:
         files={"file": ("appeal.txt", b"A case file.", "text/plain")},
     )
     assert anonymous.status_code == 401, anonymous.text
+
+    unauth_filing = client.post(
+        "/analysis/filing-suggestions",
+        files={"file": ("draft.txt", b"The petitioner seeks relief.", "text/plain")},
+    )
+    assert unauth_filing.status_code == 401, unauth_filing.text
 
     app.dependency_overrides[get_current_user] = lambda: {"user_id": "user-1"}
 
@@ -84,6 +92,22 @@ try:
     assert "similar_cases" in payload
     assert isinstance(payload["similar_cases"]["cases"], list)
     assert payload["prediction"]["outcome"] in {None, "Accepted", "Rejected"}
+    assert "filing_suggestions" in payload
+    assert payload["filing_suggestions"]["implemented"] in {True, False}
+
+    filing = client.post(
+        "/analysis/filing-suggestions",
+        files={"file": ("draft.txt", text.encode(), "text/plain")},
+    )
+    assert filing.status_code == 200, filing.text
+    advice = filing.json()["filing_suggestions"]
+    assert advice["method"] == "llm"
+    assert isinstance(advice["suggestions"], list)
+    assert isinstance(advice["missing"], list)
+
+    home = client.get("/")
+    assert home.status_code == 200, home.text
+    assert home.json()["status"] == "online"
 
     print("All backend upload, analyze & routing checks passed!")
 finally:

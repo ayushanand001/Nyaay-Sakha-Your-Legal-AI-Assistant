@@ -14,6 +14,10 @@ const features = [
     title: 'Outcome indication',
     copy: 'See whether a new case leans Accepted or Rejected with detailed LightGBM class probabilities as a planning aid before the hearing.',
   },
+  {
+    title: 'Filing suggestions',
+    copy: 'An LLM reads the uploaded pleading and points out missing facts, jurisdiction, relief, evidence, and drafting gaps before the case is filed.',
+  },
 ]
 
 export default function Welcome() {
@@ -42,8 +46,8 @@ export default function Welcome() {
         <p className="eyebrow">Legal Decision Support</p>
         <h1>Read a case once. Keep the argument moving.</h1>
         <p className="lede">
-          Nyay Sakha condenses a case file, locates related precedents across 36,000 High Court judgments, and
-          gives an early indication of how a similar matter was decided.
+          Nyay Sakha condenses a case file, locates related precedents across 36,000 High Court judgments,
+          gives an early indication of how a similar matter was decided, and suggests how the filing itself could be stronger.
           Lawyers and judges remain the decision makers.
         </p>
         <div className="hero-actions">

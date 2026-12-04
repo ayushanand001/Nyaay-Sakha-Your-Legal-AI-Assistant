@@ -34,6 +34,12 @@ class Settings(BaseSettings):
     # Model Artifacts Directory
     SERVICES_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/services"
 
+    # OpenAI-compatible chat API used for filing suggestions.
+    # Works with OpenAI, Groq, OpenRouter, or a local server such as Ollama.
+    LLM_API_KEY: str = os.getenv("LLM_API_KEY", "")
+    LLM_BASE_URL: str = os.getenv("LLM_BASE_URL", "https://api.openai.com/v1")
+    LLM_MODEL: str = os.getenv("LLM_MODEL", "gpt-4o-mini")
+
     class Config:
         case_sensitive = True
 

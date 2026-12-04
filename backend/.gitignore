@@ -9,6 +9,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 uploads/
+local.db
 
 # Large Model weights & Recommender stores
 *.joblib
